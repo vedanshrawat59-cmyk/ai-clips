@@ -1,7 +1,14 @@
 import React from 'react';
 import { Download, Loader2 } from 'lucide-react';
 
-export type WorkspaceTab = 'studio' | 'captions' | 'library';
+export type WorkspaceTab =
+  | 'studio'
+  | 'clipper'
+  | 'visuals'
+  | 'audio'
+  | 'scout'
+  | 'library'
+  | 'profile';
 
 interface TopBarProps {
   activeTab: WorkspaceTab;
@@ -11,6 +18,8 @@ interface TopBarProps {
   exportProgress: number;
   hasActiveClip: boolean;
   savedCount: number;
+  profileLabel: string | null;
+  onOpenAuthModal: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -21,10 +30,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   exportProgress,
   hasActiveClip,
   savedCount,
+  profileLabel,
+  onOpenAuthModal,
 }) => {
+  const navItems: Array<{ id: WorkspaceTab; label: string }> = [
+    { id: 'studio', label: 'Studio' },
+    { id: 'clipper', label: 'Clipper' },
+    { id: 'visuals', label: 'Visuals & 3D' },
+    { id: 'audio', label: 'Audio & Live' },
+    { id: 'scout', label: 'Scout' },
+    { id: 'library', label: savedCount > 0 ? `History (${savedCount})` : 'History' },
+    { id: 'profile', label: profileLabel ? 'Profile' : 'Profile' },
+  ];
+
   return (
-    <header className="h-14 border-b border-white/[0.08] bg-[#0B0D11]/95 backdrop-blur-sm px-6 flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single text element wordmark */}
+    <header className="h-14 border-b border-white/[0.08] bg-[#0B0D11]/95 px-4 lg:px-6 flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
+      {/* Zone 1: Single wordmark */}
       <button
         type="button"
         onClick={() => onSelectTab('studio')}
@@ -34,44 +55,34 @@ export const TopBar: React.FC<TopBarProps> = ({
       </button>
 
       {/* Zone 2: Clean single-line text navigation links */}
-      <nav className="flex items-center gap-6 text-sm font-medium">
-        <button
-          type="button"
-          onClick={() => onSelectTab('studio')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-            activeTab === 'studio'
-              ? 'text-[#F4F5F7] border-[#3B82F6]'
-              : 'text-[#8B93A7] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Studio
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectTab('captions')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-            activeTab === 'captions'
-              ? 'text-[#F4F5F7] border-[#3B82F6]'
-              : 'text-[#8B93A7] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Caption Styles
-        </button>
-        <button
-          type="button"
-          onClick={() => onSelectTab('library')}
-          className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-            activeTab === 'library'
-              ? 'text-[#F4F5F7] border-[#3B82F6]'
-              : 'text-[#8B93A7] border-transparent hover:text-[#F4F5F7]'
-          }`}
-        >
-          Library{savedCount > 0 ? ` (${savedCount})` : ''}
-        </button>
+      <nav className="flex items-center gap-4 lg:gap-5 text-sm font-medium shrink-0">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectTab(item.id)}
+            className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+              activeTab === item.id
+                ? 'text-[#F4F5F7] border-[#3B82F6]'
+                : 'text-[#8B93A7] border-transparent hover:text-[#F4F5F7]'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </nav>
 
-      {/* Zone 3: Single primary action */}
-      <div className="flex items-center shrink-0">
+      {/* Zone 3: Primary export action + compact sign-in link when signed out */}
+      <div className="flex items-center gap-3 shrink-0">
+        {!profileLabel && (
+          <button
+            type="button"
+            onClick={onOpenAuthModal}
+            className="text-xs font-medium text-[#A3ACBE] hover:text-[#F4F5F7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Sign In
+          </button>
+        )}
         <button
           type="button"
           onClick={onExportWebm}

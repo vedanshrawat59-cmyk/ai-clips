@@ -52,13 +52,26 @@ export const ANIMATION_STYLES: Array<{
 export const VOICE_PERSONAS: Array<{
   id: VoiceName;
   label: string;
+  gender: 'Male' | 'Female';
   tone: string;
 }> = [
-  { id: 'Kore', label: 'Kore', tone: 'Warm · Clear Storyteller' },
-  { id: 'Puck', label: 'Puck', tone: 'Bright · Energetic Hook' },
-  { id: 'Charon', label: 'Charon', tone: 'Deep · Documentary' },
-  { id: 'Fenrir', label: 'Fenrir', tone: 'Bold · Dramatic Pace' },
-  { id: 'Zephyr', label: 'Zephyr', tone: 'Calm · Smooth Editorial' },
+  // 10 Male Voices
+  { id: 'Puck', label: 'Puck', gender: 'Male', tone: 'Upbeat · Energetic Hook' },
+  { id: 'Charon', label: 'Charon', gender: 'Male', tone: 'Deep · Documentary Gravity' },
+  { id: 'Fenrir', label: 'Fenrir', gender: 'Male', tone: 'Passionate · Dramatic Pace' },
+  { id: 'Orus', label: 'Orus', gender: 'Male', tone: 'Crisp · Commanding Lead' },
+  { id: 'Enceladus', label: 'Enceladus', gender: 'Male', tone: 'Breathy · Cinematic Suspense' },
+  { id: 'Iapetus', label: 'Iapetus', gender: 'Male', tone: 'Clear · Grounded Explainer' },
+  { id: 'Umbriel', label: 'Umbriel', gender: 'Male', tone: 'Warm · Easy-Going Host' },
+  { id: 'Algieba', label: 'Algieba', gender: 'Male', tone: 'Smooth · Polished Editorial' },
+  { id: 'Algenib', label: 'Algenib', gender: 'Male', tone: 'Gravelly · Intense Trailer' },
+  { id: 'Achird', label: 'Achird', gender: 'Male', tone: 'Friendly · Relatable Creator' },
+  // 5 Female Voices
+  { id: 'Kore', label: 'Kore', gender: 'Female', tone: 'Warm · Firm Storyteller' },
+  { id: 'Zephyr', label: 'Zephyr', gender: 'Female', tone: 'Bright · Crisp Intellectual' },
+  { id: 'Aoede', label: 'Aoede', gender: 'Female', tone: 'Breezy · Natural Melodic' },
+  { id: 'Leda', label: 'Leda', gender: 'Female', tone: 'Youthful · Expressive Emotion' },
+  { id: 'Despina', label: 'Despina', gender: 'Female', tone: 'Smooth · Confident Host' },
 ];
 
 export const CAPTION_PRESETS: Array<{
@@ -93,6 +106,26 @@ export const CAPTION_PRESETS: Array<{
   },
 ];
 
+export const CAPTION_FONT_OPTIONS: Array<{
+  id: import('../types/clip').CaptionFontFamily;
+  label: string;
+  tag: string;
+  cssFamily: string;
+}> = [
+  { id: 'Plus Jakarta Sans', label: 'Plus Jakarta', tag: 'Modern Sans', cssFamily: '"Plus Jakarta Sans", sans-serif' },
+  { id: 'Bebas Neue', label: 'Bebas Neue', tag: 'Tall Impact', cssFamily: '"Bebas Neue", sans-serif' },
+  { id: 'Anton', label: 'Anton', tag: 'Heavy Poster', cssFamily: '"Anton", sans-serif' },
+  { id: 'Oswald', label: 'Oswald', tag: 'Condensed', cssFamily: '"Oswald", sans-serif' },
+  { id: 'Montserrat', label: 'Montserrat', tag: 'Geometric', cssFamily: '"Montserrat", sans-serif' },
+  { id: 'Poppins', label: 'Poppins', tag: 'Clean Pop', cssFamily: '"Poppins", sans-serif' },
+  { id: 'Syne', label: 'Syne', tag: 'Avant-Garde', cssFamily: '"Syne", sans-serif' },
+  { id: 'Righteous', label: 'Righteous', tag: 'Retro Neon', cssFamily: '"Righteous", sans-serif' },
+  { id: 'Bangers', label: 'Bangers', tag: 'Comic Hook', cssFamily: '"Bangers", cursive' },
+  { id: 'Playfair Display', label: 'Playfair', tag: 'Editorial Serif', cssFamily: '"Playfair Display", serif' },
+  { id: 'DM Sans', label: 'DM Sans', tag: 'Crisp Body', cssFamily: '"DM Sans", sans-serif' },
+  { id: 'JetBrains Mono', label: 'JetBrains Mono', tag: 'Typewriter', cssFamily: '"JetBrains Mono", monospace' },
+];
+
 export const CAPTION_ACCENT_COLORS = [
   { name: 'Cobalt', hex: '#3B82F6' },
   { name: 'Amber', hex: '#F59E0B' },
@@ -124,6 +157,7 @@ export const STARTER_PROMPTS = [
 
 export const DEFAULT_CAPTION_STYLE: CaptionStyleConfig = {
   preset: 'kinetic-pop',
+  fontFamily: 'Plus Jakarta Sans',
   position: 'bottom',
   accentColor: '#3B82F6',
   fontSize: 'md',
@@ -131,8 +165,10 @@ export const DEFAULT_CAPTION_STYLE: CaptionStyleConfig = {
 
 export const SAMPLE_STAGE_PROJECT: ClipProject = {
   id: 'sample-preview',
+  clipKind: 'animation',
   prompt: 'Explore how deep-sea creatures illuminate the midnight zone with living light.',
   title: 'Living Light of the Abyss',
+  aspectRatio: '9:16',
   animationStyle: 'surreal-scifi',
   visualEngine: 'motion',
   durationSeconds: 10,
@@ -142,6 +178,10 @@ export const SAMPLE_STAGE_PROJECT: ClipProject = {
     'Two thousand meters below the waves, sunlight vanishes completely. Yet nearly eighty percent of deep sea life makes its own living light.',
   voiceName: 'Kore',
   voiceStyle: 'Captivating documentary narrator',
+  sourceUrl: '',
+  sourceStartSec: 0,
+  sourceEndSec: 0,
+  hookReason: '',
   segments: [
     {
       narration: 'Two thousand meters below the waves,',
@@ -245,8 +285,13 @@ export const SAMPLE_STAGE_PROJECT: ClipProject = {
     },
   ],
   videoDataUrl: null,
+  backdropImageUrl: null,
   interactionId: null,
   audioDataUrl: null,
   audioDuration: 10,
+  musicDataUrl: null,
+  musicTitle: null,
+  locationLabel: '',
+  groundingSources: [],
   createdAt: new Date().toISOString(),
 };

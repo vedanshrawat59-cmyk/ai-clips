@@ -1,7 +1,7 @@
 {
   "name": "ClipForge Studio",
   "description": "Automated 9:16 AI clip studio that generates animated videos, AI voiceovers, and customizable burned-in captions from a single prompt.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]

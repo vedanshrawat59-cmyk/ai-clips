@@ -53,6 +53,35 @@ export function drawVideoFrameCover(
   ctx.drawImage(video, dx, dy, drawW, drawH);
 }
 
+export function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  currentTime = 0,
+  duration = 10
+): void {
+  const iw = image.naturalWidth || width;
+  const ih = image.naturalHeight || height;
+  // Subtle Ken Burns 4% drift across clip duration
+  const safeDur = Math.max(1, duration);
+  const progress = Math.min(1, Math.max(0, currentTime / safeDur));
+  const kenBurns = 1 + progress * 0.045;
+  const scale = Math.max(width / iw, height / ih) * kenBurns;
+  const drawW = iw * scale;
+  const drawH = ih * scale;
+  const dx = (width - drawW) / 2;
+  const dy = (height - drawH) / 2;
+  ctx.drawImage(image, dx, dy, drawW, drawH);
+
+  // Subtle bottom contrast gradient so captions remain legible over bright images
+  const vig = ctx.createLinearGradient(0, height * 0.52, 0, height);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.58)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, height * 0.52, width, height * 0.48);
+}
+
 export function renderMotionGraphicsFrame(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -104,11 +133,12 @@ export function renderMotionGraphicsFrame(
   ctx.fillRect(0, 0, width, height);
 
   const t = currentTime;
+  const minDim = Math.min(width, height);
 
   // 2. Ambient radial light bloom
   const bloomX = width * (0.5 + 0.22 * Math.sin(t * 0.65));
   const bloomY = height * (0.38 + 0.12 * Math.cos(t * 0.45));
-  const bloom = ctx.createRadialGradient(bloomX, bloomY, 10, bloomX, bloomY, width * 0.85);
+  const bloom = ctx.createRadialGradient(bloomX, bloomY, 10, bloomX, bloomY, minDim * 0.85);
   bloom.addColorStop(0, rgba(accentHex, 0.34 * (0.6 + energy * 0.5)));
   bloom.addColorStop(0.5, rgba(accentHex, 0.08));
   bloom.addColorStop(1, 'rgba(0,0,0,0)');
@@ -121,9 +151,9 @@ export function renderMotionGraphicsFrame(
 
   if (motionType === 'orbit' || motionType === 'geometric-drift') {
     const cx = width * 0.5;
-    const cy = height * 0.42;
+    const cy = height * 0.44;
     for (let ring = 0; ring < 4; ring++) {
-      const radius = width * (0.18 + ring * 0.13) + Math.sin(t * (0.9 + ring * 0.2)) * 12;
+      const radius = minDim * (0.18 + ring * 0.13) + Math.sin(t * (0.9 + ring * 0.2)) * 12;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.strokeStyle = rgba(accentHex, 0.16 - ring * 0.025);
@@ -142,14 +172,12 @@ export function renderMotionGraphicsFrame(
     const horizonY = height * 0.48;
     ctx.strokeStyle = rgba(accentHex, 0.16);
     ctx.lineWidth = 1.2;
-    // Perspective vertical rays
     for (let i = -6; i <= 6; i++) {
       ctx.beginPath();
       ctx.moveTo(width * 0.5 + i * 16, horizonY);
-      ctx.lineTo(width * 0.5 + i * 170, height);
+      ctx.lineTo(width * 0.5 + i * (width * 0.24), height);
       ctx.stroke();
     }
-    // Scrolling horizontal depth lines
     const speed = 0.55 + energy * 0.5;
     for (let j = 0; j < 10; j++) {
       const phase = ((j / 10) + t * speed * 0.25) % 1;
@@ -162,26 +190,26 @@ export function renderMotionGraphicsFrame(
     }
   } else if (motionType === 'kinetic-rays') {
     const originX = width * 0.5;
-    const originY = height * 0.34;
+    const originY = height * 0.36;
+    const maxRayLen = Math.max(width, height);
     for (let i = 0; i < 12; i++) {
       const baseAngle = (i / 12) * Math.PI * 2 + t * 0.18;
       const spread = 0.05 + 0.02 * Math.sin(t * 1.4 + i);
       ctx.beginPath();
       ctx.moveTo(originX, originY);
       ctx.lineTo(
-        originX + Math.cos(baseAngle - spread) * height,
-        originY + Math.sin(baseAngle - spread) * height
+        originX + Math.cos(baseAngle - spread) * maxRayLen,
+        originY + Math.sin(baseAngle - spread) * maxRayLen
       );
       ctx.lineTo(
-        originX + Math.cos(baseAngle + spread) * height,
-        originY + Math.sin(baseAngle + spread) * height
+        originX + Math.cos(baseAngle + spread) * maxRayLen,
+        originY + Math.sin(baseAngle + spread) * maxRayLen
       );
       ctx.closePath();
       ctx.fillStyle = rgba(accentHex, 0.05 + 0.03 * Math.sin(t * 2 + i));
       ctx.fill();
     }
   } else {
-    // aurora-wave default
     for (let w = 0; w < 4; w++) {
       ctx.beginPath();
       const baseY = height * (0.28 + w * 0.11);
@@ -216,7 +244,7 @@ export function renderMotionGraphicsFrame(
     ctx.fill();
   }
 
-  // 5. Subtle editorial motif watermark card in upper center
+  // 5. Subtle editorial motif watermark label
   if (visA.motif) {
     ctx.font = '600 13px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
@@ -284,7 +312,7 @@ function drawRoundedRect(
   ctx.arcTo(x + w, y, x + w, y + h, radius);
   ctx.arcTo(x + w, y + h, x, y + h, radius);
   ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y + h, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
 }
 
@@ -301,7 +329,8 @@ export function drawCaptionsOnCanvas(
   );
   if (!activeCue || activeCue.words.length === 0) return;
 
-  const scaleFactor = width / 720;
+  // Normalize scaleFactor against min(width, height) so both 720x1280 (9:16) and 1280x720 (16:9) stay crisp
+  const scaleFactor = Math.min(width, height) / 720;
   const sizeMultiplier = style.fontSize === 'sm' ? 0.84 : style.fontSize === 'lg' ? 1.16 : 1;
   const maxTextWidth = width * 0.84;
 
@@ -310,7 +339,7 @@ export function drawCaptionsOnCanvas(
       ? height * 0.2
       : style.position === 'middle'
       ? height * 0.5
-      : height * 0.78;
+      : height * 0.8;
 
   ctx.save();
   ctx.textBaseline = 'middle';
@@ -318,10 +347,25 @@ export function drawCaptionsOnCanvas(
 
   const accent = style.accentColor || '#3B82F6';
   const accentTextContrast = isColorLight(accent) ? '#0B0D11' : '#FFFFFF';
+  const selectedFont = style.fontFamily || 'Plus Jakarta Sans';
+  const fontFallback =
+    selectedFont === 'JetBrains Mono'
+      ? 'monospace'
+      : selectedFont === 'Playfair Display'
+      ? 'serif'
+      : 'system-ui, sans-serif';
+  const fontStack = `"${selectedFont}", ${fontFallback}`;
+  const isSingleWeightDisplay =
+    selectedFont === 'Bebas Neue' ||
+    selectedFont === 'Anton' ||
+    selectedFont === 'Bangers' ||
+    selectedFont === 'Righteous';
+  const heavyWeight = isSingleWeightDisplay ? '400' : '800';
+  const semiWeight = isSingleWeightDisplay ? '400' : '700';
 
   if (style.preset === 'kinetic-pop') {
     const fontSize = Math.round(44 * scaleFactor * sizeMultiplier);
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.font = `${heavyWeight} ${fontSize}px ${fontStack}`;
     const spaceW = ctx.measureText(' ').width * 1.15;
     const lines = wrapWordTimings(ctx, activeCue.words, maxTextWidth, false, spaceW);
     const lineHeight = fontSize * 1.38;
@@ -366,7 +410,7 @@ export function drawCaptionsOnCanvas(
     }
   } else if (style.preset === 'clean-editorial') {
     const fontSize = Math.round(33 * scaleFactor * sizeMultiplier);
-    ctx.font = `600 ${fontSize}px "DM Sans", system-ui, sans-serif`;
+    ctx.font = `${semiWeight} ${fontSize}px ${fontStack}`;
     const spaceW = ctx.measureText(' ').width;
     const lines = wrapWordTimings(ctx, activeCue.words, maxTextWidth - 48 * scaleFactor, false, spaceW);
     const lineHeight = fontSize * 1.38;
@@ -400,7 +444,7 @@ export function drawCaptionsOnCanvas(
     }
   } else if (style.preset === 'neon-punch') {
     const fontSize = Math.round(46 * scaleFactor * sizeMultiplier);
-    ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.font = `${heavyWeight} ${fontSize}px ${fontStack}`;
     const spaceW = ctx.measureText(' ').width * 1.1;
     const lines = wrapWordTimings(ctx, activeCue.words, maxTextWidth, true, spaceW);
     const lineHeight = fontSize * 1.24;
@@ -427,7 +471,7 @@ export function drawCaptionsOnCanvas(
     }
   } else if (style.preset === 'typewriter-minimal') {
     const fontSize = Math.round(28 * scaleFactor * sizeMultiplier);
-    ctx.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
+    ctx.font = `${semiWeight} ${fontSize}px ${fontStack}`;
     const spaceW = ctx.measureText(' ').width;
     const visibleWords = activeCue.words.filter((w) => currentTime >= w.start - 0.02);
     const wordsToShow = visibleWords.length > 0 ? visibleWords : [activeCue.words[0]];
@@ -463,7 +507,7 @@ export function drawCaptionsOnCanvas(
   } else {
     // karaoke-highlight
     const fontSize = Math.round(38 * scaleFactor * sizeMultiplier);
-    ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.font = `${semiWeight} ${fontSize}px ${fontStack}`;
     const spaceW = ctx.measureText(' ').width * 1.1;
     const lines = wrapWordTimings(ctx, activeCue.words, maxTextWidth, false, spaceW);
     const lineHeight = fontSize * 1.38;

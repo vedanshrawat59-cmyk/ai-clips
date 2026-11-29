@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated creator profile storing personal details (name, phone number, gender, 18+ age, bio, work) and timestamps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user ID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Creator full display name.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Creator email address if signed in with Google (owner-only PII).",
+          "maxLength": 200
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Creator phone number (owner-only PII).",
+          "maxLength": 30
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["", "male", "female", "non-binary", "prefer-not-to-say"],
+          "description": "Creator gender identity."
+        },
+        "age": {
+          "type": "number",
+          "minimum": 18,
+          "maximum": 120,
+          "description": "Creator age in years (strictly 18+ required)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short creator bio.",
+          "maxLength": 500
+        },
+        "work": {
+          "type": "string",
+          "description": "Creator profession, role, or studio focus.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "phoneNumber",
+        "gender",
+        "age",
+        "bio",
+        "work",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudioPreferences": {
+      "title": "StudioPreferences",
+      "description": "Per-account saved studio workspace preferences including caption style, preferred voice, aspect ratio, last prompt, and last active clip ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "16:9"]
+        },
+        "voiceName": {
+          "type": "string"
+        },
+        "durationSeconds": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 60
+        },
+        "lastActiveClipId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastPrompt": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "captionStyle": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "aspectRatio",
+        "voiceName",
+        "durationSeconds",
+        "lastActiveClipId",
+        "lastPrompt",
+        "captionStyle",
+        "updatedAt"
+      ]
+    },
+    "ClipProject": {
+      "title": "ClipProject",
+      "description": "Saved clipping or AI animation project including prompt, narration script, motion choreography segments, caption cues, font family, voice style, sources, and source timing.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Clip identifier matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the clip owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clipKind": {
+          "type": "string",
+          "enum": ["animation", "clipping"],
+          "description": "History category distinguishing AI animation vs viral clipping projects."
+        },
+        "title": {
+          "type": "string",
+          "description": "Clip title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Original prompt or source brief used to generate the clip.",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "16:9"],
+          "description": "Selected frame aspect ratio."
+        },
+        "animationStyle": {
+          "type": "string",
+          "enum": [
+            "cinematic-3d",
+            "anime-motion",
+            "claymation",
+            "motion-graphics",
+            "surreal-scifi"
+          ],
+          "description": "Selected visual animation style."
+        },
+        "visualEngine": {
+          "type": "string",
+          "enum": ["omni", "motion", "upload", "image", "3d-capture"],
+          "description": "Visual generation engine."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 60,
+          "description": "Target clip duration in seconds (6-60s)."
+        },
+        "audioDuration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600,
+          "description": "Measured audio/timeline duration in seconds."
+        },
+        "voiceName": {
+          "type": "string",
+          "enum": [
+            "Puck",
+            "Charon",
+            "Fenrir",
+            "Orus",
+            "Enceladus",
+            "Iapetus",
+            "Umbriel",
+            "Algieba",
+            "Algenib",
+            "Achird",
+            "Kore",
+            "Zephyr",
+            "Aoede",
+            "Leda",
+            "Despina"
+          ],
+          "description": "Selected AI TTS voice persona (10 male, 5 female)."
+        },
+        "voiceStyle": {
+          "type": "string",
+          "description": "Situational voice acting direction.",
+          "maxLength": 500
+        },
+        "visualPrompt": {
+          "type": "string",
+          "description": "Generated visual prompt or scene description.",
+          "maxLength": 2000
+        },
+        "narrationScript": {
+          "type": "string",
+          "description": "Full voiceover narration script.",
+          "maxLength": 4000
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Optional scouted location label attached to the clip.",
+          "maxLength": 160
+        },
+        "musicTitle": {
+          "type": "string",
+          "description": "Optional attached Lyria music track title.",
+          "maxLength": 160
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Optional YouTube or Instagram link for clipped projects.",
+          "maxLength": 500
+        },
+        "sourceStartSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Start timestamp offset in seconds for trimmed video clips."
+        },
+        "sourceEndSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "End timestamp offset in seconds for trimmed video clips."
+        },
+        "hookReason": {
+          "type": "string",
+          "description": "AI viral hook justification for clipping results.",
+          "maxLength": 500
+        },
+        "groundingSources": {
+          "type": "array",
+          "description": "Bounded list of Google Search grounding source links."
+        },
+        "segments": {
+          "type": "array",
+          "description": "Bounded list of motion choreography scene segments."
+        },
+        "captionCues": {
+          "type": "array",
+          "description": "Bounded list of timed caption cues with word timings."
+        },
+        "captionStyle": {
+          "type": "object",
+          "description": "Caption preset, fontFamily, position, fontSize, and accentColor map."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when clip was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when clip was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "clipKind",
+        "title",
+        "prompt",
+        "aspectRatio",
+        "animationStyle",
+        "visualEngine",
+        "durationSeconds",
+        "audioDuration",
+        "voiceName",
+        "voiceStyle",
+        "visualPrompt",
+        "narrationScript",
+        "locationLabel",
+        "musicTitle",
+        "sourceUrl",
+        "sourceStartSec",
+        "sourceEndSec",
+        "hookReason",
+        "groundingSources",
+        "segments",
+        "captionCues",
+        "captionStyle",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private 18+ creator profile document containing owner-only PII."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudioPreferences" },
+      "description": "Creator-owned studio preferences and active session pointer."
+    },
+    "/users/{userId}/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/ClipProject" },
+      "description": "Creator-owned saved clipping and AI animation projects."
+    }
+  }
+}

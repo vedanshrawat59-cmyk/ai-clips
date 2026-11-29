@@ -3,6 +3,7 @@ import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { CaptionStyleConfig, ClipProject } from '../types/clip';
 import {
   drawCaptionsOnCanvas,
+  drawImageCover,
   drawVideoFrameCover,
   renderMotionGraphicsFrame,
 } from '../utils/canvasRenderer';
@@ -22,19 +23,44 @@ export const VideoStage: React.FC<VideoStageProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const musicRef = useRef<HTMLAudioElement | null>(null);
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
 
+  const isLandscape = project.aspectRatio === '16:9';
+  const canvasWidth = isLandscape ? 1280 : 720;
+  const canvasHeight = isLandscape ? 720 : 1280;
+
   const duration = Math.max(1, project.audioDuration || project.durationSeconds || 10);
+  const trimStart = Math.max(0, project.sourceStartSec || 0);
+  const trimEnd = project.sourceEndSec && project.sourceEndSec > trimStart ? project.sourceEndSec : 0;
   const hasRealVideo =
     (project.visualEngine === 'omni' || project.visualEngine === 'upload') &&
     Boolean(project.videoDataUrl);
+  const hasBackdropImage =
+    (project.visualEngine === 'image' || project.visualEngine === '3d-capture') &&
+    Boolean(project.backdropImageUrl);
 
   const playStartPerfRef = useRef<number>(0);
   const playOffsetRef = useRef<number>(0);
   const isPlayingRef = useRef<boolean>(false);
+
+  // Preload static backdrop image when attached
+  useEffect(() => {
+    if (!project.backdropImageUrl) {
+      backdropImgRef.current = null;
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = project.backdropImageUrl;
+    img.onload = () => {
+      backdropImgRef.current = img;
+    };
+  }, [project.backdropImageUrl]);
 
   // Reset playback state when project media changes
   useEffect(() => {
@@ -47,20 +73,28 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
+    if (musicRef.current) {
+      musicRef.current.pause();
+      musicRef.current.currentTime = 0;
+    }
     if (videoRef.current) {
       videoRef.current.pause();
-      videoRef.current.currentTime = 0;
+      videoRef.current.currentTime = trimStart;
     }
-  }, [project.id, project.videoDataUrl, project.audioDataUrl]);
+  }, [project.id, project.videoDataUrl, project.audioDataUrl, project.musicDataUrl, trimStart]);
 
-  // Sync mute state
+  // Sync mute & background music ducking volume
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.muted = isMuted;
     }
-  }, [isMuted]);
+    if (musicRef.current) {
+      musicRef.current.muted = isMuted;
+      musicRef.current.volume = project.audioDataUrl ? 0.22 : 0.72;
+    }
+  }, [isMuted, project.audioDataUrl]);
 
-  // Render loop for 9:16 stage (motion graphics OR video cover + live captions)
+  // Render loop for 9:16 or 16:9 stage
   useEffect(() => {
     let rafId = 0;
 
@@ -76,6 +110,13 @@ export const VideoStage: React.FC<VideoStageProps> = ({
 
       if (hasRealVideo && videoRef.current && videoRef.current.readyState >= 2) {
         drawVideoFrameCover(ctx, videoRef.current, width, height);
+      } else if (
+        hasBackdropImage &&
+        backdropImgRef.current &&
+        backdropImgRef.current.complete &&
+        backdropImgRef.current.naturalWidth > 0
+      ) {
+        drawImageCover(ctx, backdropImgRef.current, width, height, timeSec, duration);
       } else {
         renderMotionGraphicsFrame(
           ctx,
@@ -107,8 +148,17 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           nextTime = playOffsetRef.current + (performance.now() - playStartPerfRef.current) / 1000;
         }
 
+        if (
+          hasRealVideo &&
+          videoRef.current &&
+          trimEnd > trimStart &&
+          videoRef.current.currentTime >= trimEnd
+        ) {
+          videoRef.current.currentTime = trimStart;
+          videoRef.current.play().catch(() => {});
+        }
+
         if (nextTime >= duration) {
-          // Loop cleanly during studio preview
           nextTime = 0;
           playOffsetRef.current = 0;
           playStartPerfRef.current = performance.now();
@@ -116,8 +166,12 @@ export const VideoStage: React.FC<VideoStageProps> = ({
             audioRef.current.currentTime = 0;
             audioRef.current.play().catch(() => {});
           }
+          if (musicRef.current && project.musicDataUrl) {
+            musicRef.current.currentTime = 0;
+            musicRef.current.play().catch(() => {});
+          }
           if (videoRef.current) {
-            videoRef.current.currentTime = 0;
+            videoRef.current.currentTime = trimStart;
             videoRef.current.play().catch(() => {});
           }
         }
@@ -132,11 +186,17 @@ export const VideoStage: React.FC<VideoStageProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [
     duration,
+    trimStart,
+    trimEnd,
     hasRealVideo,
+    hasBackdropImage,
     project.segments,
     project.captionCues,
     project.audioDataUrl,
+    project.musicDataUrl,
     captionStyle,
+    canvasWidth,
+    canvasHeight,
   ]);
 
   const handleTogglePlay = async () => {
@@ -145,6 +205,7 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       setIsPlaying(false);
       playOffsetRef.current = currentTime;
       audioRef.current?.pause();
+      musicRef.current?.pause();
       videoRef.current?.pause();
     } else {
       const startAt = currentTime >= duration - 0.05 ? 0 : currentTime;
@@ -157,8 +218,14 @@ export const VideoStage: React.FC<VideoStageProps> = ({
         audioRef.current.currentTime = Math.min(startAt, audioRef.current.duration || duration);
         await audioRef.current.play().catch(() => {});
       }
+      if (musicRef.current && project.musicDataUrl) {
+        musicRef.current.volume = project.audioDataUrl ? 0.22 : 0.72;
+        musicRef.current.currentTime = startAt % Math.max(1, musicRef.current.duration || duration);
+        await musicRef.current.play().catch(() => {});
+      }
       if (videoRef.current && hasRealVideo) {
-        videoRef.current.currentTime = startAt % Math.max(0.5, videoRef.current.duration || duration);
+        const clipWindow = trimEnd > trimStart ? trimEnd - trimStart : Math.max(0.5, videoRef.current.duration || duration);
+        videoRef.current.currentTime = trimStart + (startAt % Math.max(0.5, clipWindow));
         await videoRef.current.play().catch(() => {});
       }
     }
@@ -170,15 +237,15 @@ export const VideoStage: React.FC<VideoStageProps> = ({
     setCurrentTime(0);
     if (audioRef.current && project.audioDataUrl) {
       audioRef.current.currentTime = 0;
-      if (isPlayingRef.current) {
-        await audioRef.current.play().catch(() => {});
-      }
+      if (isPlayingRef.current) await audioRef.current.play().catch(() => {});
+    }
+    if (musicRef.current && project.musicDataUrl) {
+      musicRef.current.currentTime = 0;
+      if (isPlayingRef.current) await musicRef.current.play().catch(() => {});
     }
     if (videoRef.current && hasRealVideo) {
-      videoRef.current.currentTime = 0;
-      if (isPlayingRef.current) {
-        await videoRef.current.play().catch(() => {});
-      }
+      videoRef.current.currentTime = trimStart;
+      if (isPlayingRef.current) await videoRef.current.play().catch(() => {});
     }
   };
 
@@ -191,20 +258,30 @@ export const VideoStage: React.FC<VideoStageProps> = ({
     if (audioRef.current && project.audioDataUrl) {
       audioRef.current.currentTime = Math.min(clamped, audioRef.current.duration || duration);
     }
+    if (musicRef.current && project.musicDataUrl) {
+      musicRef.current.currentTime = clamped % Math.max(1, musicRef.current.duration || duration);
+    }
     if (videoRef.current && hasRealVideo) {
-      videoRef.current.currentTime = clamped % Math.max(0.5, videoRef.current.duration || duration);
+      const clipWindow = trimEnd > trimStart ? trimEnd - trimStart : Math.max(0.5, videoRef.current.duration || duration);
+      videoRef.current.currentTime = trimStart + (clamped % Math.max(0.5, clipWindow));
     }
   };
+
+  const hasAnyAudio = Boolean(project.audioDataUrl || project.musicDataUrl);
 
   return (
     <section className="flex-1 flex flex-col items-center justify-center px-6 py-5 min-w-0 bg-[#0B0D11]">
       {/* Quiet unboxed metadata header */}
-      <div className="w-full max-w-[360px] flex items-center justify-between mb-3 text-xs text-[#8B93A7]">
+      <div
+        className={`w-full ${
+          isLandscape ? 'max-w-[580px]' : 'max-w-[360px]'
+        } flex items-center justify-between mb-3 text-xs text-[#8B93A7]`}
+      >
         <span className="font-medium text-[#F4F5F7] truncate pr-3">
           {project.title || 'Untitled Clip'}
         </span>
         <div className="flex items-center gap-1.5 font-mono shrink-0 whitespace-nowrap">
-          <span>9:16</span>
+          <span>{project.aspectRatio}</span>
           <span aria-hidden="true">·</span>
           <span>{duration.toFixed(1)}s</span>
           <span aria-hidden="true">·</span>
@@ -214,8 +291,12 @@ export const VideoStage: React.FC<VideoStageProps> = ({
         </div>
       </div>
 
-      {/* 9:16 Vertical Canvas Frame */}
-      <div className="relative w-full max-w-[340px] aspect-[9/16] rounded-2xl overflow-hidden border border-white/[0.1] bg-[#06080C] shadow-2xl shadow-black/60">
+      {/* Adaptive 9:16 or 16:9 Canvas Frame */}
+      <div
+        className={`relative w-full ${
+          isLandscape ? 'max-w-[580px] aspect-[16/9]' : 'max-w-[340px] aspect-[9/16]'
+        } rounded-2xl overflow-hidden border border-white/[0.1] bg-[#06080C] shadow-2xl shadow-black/60`}
+      >
         {hasRealVideo && project.videoDataUrl && (
           <video
             ref={videoRef}
@@ -229,11 +310,14 @@ export const VideoStage: React.FC<VideoStageProps> = ({
         {project.audioDataUrl && (
           <audio ref={audioRef} src={project.audioDataUrl} preload="auto" />
         )}
+        {project.musicDataUrl && (
+          <audio ref={musicRef} src={project.musicDataUrl} loop preload="auto" />
+        )}
 
         <canvas
           ref={canvasRef}
-          width={720}
-          height={1280}
+          width={canvasWidth}
+          height={canvasHeight}
           onClick={handleTogglePlay}
           className="w-full h-full block cursor-pointer"
         />
@@ -253,7 +337,11 @@ export const VideoStage: React.FC<VideoStageProps> = ({
       </div>
 
       {/* Transport & Scrubber Bar */}
-      <div className="w-full max-w-[360px] mt-4 bg-[#13161D] border border-white/[0.08] rounded-xl px-3.5 py-2.5">
+      <div
+        className={`w-full ${
+          isLandscape ? 'max-w-[580px]' : 'max-w-[360px]'
+        } mt-4 bg-[#13161D] border border-white/[0.08] rounded-xl px-3.5 py-2.5`}
+      >
         <div className="relative flex items-center mb-2">
           <input
             type="range"
@@ -316,10 +404,10 @@ export const VideoStage: React.FC<VideoStageProps> = ({
           <button
             type="button"
             onClick={() => setIsMuted((m) => !m)}
-            disabled={!project.audioDataUrl}
+            disabled={!hasAnyAudio}
             className="w-8 h-8 rounded-lg hover:bg-[#1B1F29] disabled:opacity-35 text-[#8B93A7] hover:text-[#F4F5F7] flex items-center justify-center transition-colors cursor-pointer"
-            aria-label={isMuted ? 'Unmute voiceover' : 'Mute voiceover'}
-            title={project.audioDataUrl ? 'Toggle voiceover audio' : 'Generate clip for voiceover audio'}
+            aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
+            title={hasAnyAudio ? 'Toggle clip audio' : 'Generate clip for voiceover audio'}
           >
             {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>

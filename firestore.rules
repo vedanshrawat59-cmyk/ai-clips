@@ -1,0 +1,299 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true
+        || (request.auth.token.phone_number is string && request.auth.token.phone_number.size() > 0)
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVoice(voice) {
+      return voice is string && voice in [
+        'Puck', 'Charon', 'Fenrir', 'Orus', 'Enceladus',
+        'Iapetus', 'Umbriel', 'Algieba', 'Algenib', 'Achird',
+        'Kore', 'Zephyr', 'Aoede', 'Leda', 'Despina'
+      ];
+    }
+
+    // Validation Blueprint: UserProfile (strict 18+ enforcement)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'phoneNumber', 'gender',
+          'age', 'bio', 'work', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phoneNumber', 'gender',
+          'age', 'bio', 'work', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 200
+        && data.phoneNumber is string
+        && data.phoneNumber.size() <= 30
+        && data.gender is string
+        && data.gender in ['', 'male', 'female', 'non-binary', 'prefer-not-to-say']
+        && data.age is number
+        && data.age >= 18
+        && data.age <= 120
+        && data.bio is string
+        && data.bio.size() <= 500
+        && data.work is string
+        && data.work.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ClipProject
+    function isValidCaptionStyleMap(style) {
+      return style is map
+        && style.keys().hasAll(['preset', 'fontFamily', 'position', 'accentColor', 'fontSize'])
+        && style.keys().hasOnly(['preset', 'fontFamily', 'position', 'accentColor', 'fontSize'])
+        && style.preset is string
+        && style.preset in ['kinetic-pop', 'clean-editorial', 'neon-punch', 'typewriter-minimal', 'karaoke-highlight']
+        && style.fontFamily is string
+        && style.fontFamily in [
+          'Plus Jakarta Sans', 'DM Sans', 'JetBrains Mono', 'Bebas Neue',
+          'Oswald', 'Anton', 'Montserrat', 'Playfair Display',
+          'Bangers', 'Poppins', 'Righteous', 'Syne'
+        ]
+        && style.position is string
+        && style.position in ['top', 'middle', 'bottom']
+        && style.accentColor is string
+        && style.accentColor.size() >= 4
+        && style.accentColor.size() <= 20
+        && style.fontSize is string
+        && style.fontSize in ['sm', 'md', 'lg'];
+    }
+
+    function isValidStudioPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'aspectRatio', 'voiceName', 'durationSeconds',
+          'lastActiveClipId', 'lastPrompt', 'captionStyle', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'aspectRatio', 'voiceName', 'durationSeconds',
+          'lastActiveClipId', 'lastPrompt', 'captionStyle', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.aspectRatio is string
+        && data.aspectRatio in ['9:16', '16:9']
+        && isValidVoice(data.voiceName)
+        && data.durationSeconds is number
+        && data.durationSeconds >= 6
+        && data.durationSeconds <= 60
+        && data.lastActiveClipId is string
+        && data.lastActiveClipId.size() <= 128
+        && data.lastPrompt is string
+        && data.lastPrompt.size() <= 1500
+        && isValidCaptionStyleMap(data.captionStyle)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClipProject(data, userId, clipId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'clipKind', 'title', 'prompt', 'aspectRatio', 'animationStyle',
+          'visualEngine', 'durationSeconds', 'audioDuration', 'voiceName', 'voiceStyle',
+          'visualPrompt', 'narrationScript', 'locationLabel', 'musicTitle',
+          'sourceUrl', 'sourceStartSec', 'sourceEndSec', 'hookReason', 'groundingSources',
+          'segments', 'captionCues', 'captionStyle', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'clipKind', 'title', 'prompt', 'aspectRatio', 'animationStyle',
+          'visualEngine', 'durationSeconds', 'audioDuration', 'voiceName', 'voiceStyle',
+          'visualPrompt', 'narrationScript', 'locationLabel', 'musicTitle',
+          'sourceUrl', 'sourceStartSec', 'sourceEndSec', 'hookReason', 'groundingSources',
+          'segments', 'captionCues', 'captionStyle', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == clipId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.clipKind is string
+        && data.clipKind in ['animation', 'clipping']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.prompt is string
+        && data.prompt.size() >= 1
+        && data.prompt.size() <= 1500
+        && data.aspectRatio is string
+        && data.aspectRatio in ['9:16', '16:9']
+        && data.animationStyle is string
+        && data.animationStyle in ['cinematic-3d', 'anime-motion', 'claymation', 'motion-graphics', 'surreal-scifi']
+        && data.visualEngine is string
+        && data.visualEngine in ['omni', 'motion', 'upload', 'image', '3d-capture']
+        && data.durationSeconds is number
+        && data.durationSeconds >= 6
+        && data.durationSeconds <= 60
+        && data.audioDuration is number
+        && data.audioDuration >= 0
+        && data.audioDuration <= 600
+        && isValidVoice(data.voiceName)
+        && data.voiceStyle is string
+        && data.voiceStyle.size() <= 500
+        && data.visualPrompt is string
+        && data.visualPrompt.size() <= 2000
+        && data.narrationScript is string
+        && data.narrationScript.size() <= 4000
+        && data.locationLabel is string
+        && data.locationLabel.size() <= 160
+        && data.musicTitle is string
+        && data.musicTitle.size() <= 160
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 500
+        && data.sourceStartSec is number
+        && data.sourceStartSec >= 0
+        && data.sourceStartSec <= 86400
+        && data.sourceEndSec is number
+        && data.sourceEndSec >= 0
+        && data.sourceEndSec <= 86400
+        && data.hookReason is string
+        && data.hookReason.size() <= 500
+        && data.groundingSources is list
+        && data.groundingSources.size() <= 10
+        && (data.groundingSources.size() == 0 || data.groundingSources[0] is map)
+        && data.segments is list
+        && data.segments.size() <= 16
+        && (data.segments.size() == 0 || data.segments[0] is map)
+        && data.captionCues is list
+        && data.captionCues.size() <= 60
+        && (data.captionCues.size() == 0 || data.captionCues[0] is map)
+        && isValidCaptionStyleMap(data.captionStyle)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isAdultUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.age is number
+        && get(/databases/$(database)/documents/users/$(userId)).data.age >= 18;
+    }
+
+    // Users Collection (PII isolated strictly to owner, strict 18+ age check)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phoneNumber', 'gender',
+          'age', 'bio', 'work', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Per-user Studio Preferences (caption font, voice, aspect ratio, last active clip)
+      match /settings/{settingId} {
+        allow get: if isValidId(userId)
+          && settingId == 'studio'
+          && isOwner(userId);
+        allow list: if false;
+
+        allow create, update: if isVerifiedUser()
+          && isValidId(userId)
+          && settingId == 'studio'
+          && isOwner(userId)
+          && isValidStudioPreferences(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && isAdultUser(userId);
+
+        allow delete: if false;
+      }
+
+      // Saved Clips Subcollection (Master Gate checks parent 18+ user doc exists)
+      match /clips/{clipId} {
+        allow get: if isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && isValidClipProject(incoming(), userId, clipId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isAdultUser(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && isValidClipProject(incoming(), userId, clipId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clipKind', 'title', 'prompt', 'aspectRatio', 'animationStyle', 'visualEngine',
+            'durationSeconds', 'audioDuration', 'voiceName', 'voiceStyle', 'visualPrompt',
+            'narrationScript', 'locationLabel', 'musicTitle', 'sourceUrl', 'sourceStartSec',
+            'sourceEndSec', 'hookReason', 'groundingSources', 'segments', 'captionCues',
+            'captionStyle', 'updatedAt'
+          ])
+          && isAdultUser(userId);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

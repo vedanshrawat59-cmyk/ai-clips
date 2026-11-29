@@ -1,6 +1,25 @@
-export type VoiceName = 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
+export type AspectRatio = '9:16' | '16:9';
 
-export type VisualEngine = 'omni' | 'motion' | 'upload';
+export type VoiceName =
+  | 'Puck'
+  | 'Charon'
+  | 'Fenrir'
+  | 'Orus'
+  | 'Enceladus'
+  | 'Iapetus'
+  | 'Umbriel'
+  | 'Algieba'
+  | 'Algenib'
+  | 'Achird'
+  | 'Kore'
+  | 'Zephyr'
+  | 'Aoede'
+  | 'Leda'
+  | 'Despina';
+
+export type VisualEngine = 'omni' | 'motion' | 'upload' | 'image' | '3d-capture';
+
+export type ClipKind = 'animation' | 'clipping';
 
 export type AnimationStyleId =
   | 'cinematic-3d'
@@ -15,6 +34,20 @@ export type CaptionPresetId =
   | 'neon-punch'
   | 'typewriter-minimal'
   | 'karaoke-highlight';
+
+export type CaptionFontFamily =
+  | 'Plus Jakarta Sans'
+  | 'DM Sans'
+  | 'JetBrains Mono'
+  | 'Bebas Neue'
+  | 'Oswald'
+  | 'Anton'
+  | 'Montserrat'
+  | 'Playfair Display'
+  | 'Bangers'
+  | 'Poppins'
+  | 'Righteous'
+  | 'Syne';
 
 export type CaptionPosition = 'top' | 'middle' | 'bottom';
 export type CaptionFontSize = 'sm' | 'md' | 'lg';
@@ -64,18 +97,63 @@ export interface CaptionCue {
 
 export interface CaptionStyleConfig {
   preset: CaptionPresetId;
+  fontFamily: CaptionFontFamily;
   position: CaptionPosition;
   accentColor: string;
   fontSize: CaptionFontSize;
 }
 
+export interface GroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface ScoutedPlace {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  types?: string[];
+  rating?: number;
+}
+
+export interface ViralClipCandidate {
+  id: string;
+  title: string;
+  startTime: number;
+  endTime: number;
+  durationSeconds: number;
+  hookType: string;
+  reason: string;
+  narration: string;
+  segments: ClipSegment[];
+}
+
+export type UserGender = '' | 'male' | 'female' | 'non-binary' | 'prefer-not-to-say';
+
+export interface UserProfileData {
+  uid: string;
+  displayName: string;
+  email: string;
+  phoneNumber: string;
+  gender: UserGender;
+  age: number | null;
+  bio: string;
+  work: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface ClipProject {
   id: string;
+  clipKind: ClipKind;
   prompt: string;
   title: string;
+  aspectRatio: AspectRatio;
   animationStyle: AnimationStyleId;
   visualEngine: VisualEngine;
-  durationSeconds: 6 | 10 | 15;
+  durationSeconds: number;
   visualPrompt: string;
   narrationScript: string;
   voiceName: VoiceName;
@@ -83,9 +161,18 @@ export interface ClipProject {
   segments: ClipSegment[];
   captionCues: CaptionCue[];
   videoDataUrl: string | null;
+  backdropImageUrl: string | null;
   interactionId: string | null;
   audioDataUrl: string | null;
   audioDuration: number;
+  musicDataUrl: string | null;
+  musicTitle: string | null;
+  locationLabel: string;
+  sourceUrl?: string;
+  sourceStartSec?: number;
+  sourceEndSec?: number;
+  hookReason?: string;
+  groundingSources: GroundingSource[];
   createdAt: string;
 }
 
@@ -102,19 +189,32 @@ export interface ExportState {
   status: 'idle' | 'rendering' | 'complete' | 'error';
   progress: number;
   errorMessage?: string;
+  notice?: string;
 }
 
 export interface SavedClipSummary {
   id: string;
+  clipKind: ClipKind;
   title: string;
   prompt: string;
+  aspectRatio: AspectRatio;
   animationStyle: AnimationStyleId;
   visualEngine: VisualEngine;
-  durationSeconds: 6 | 10 | 15;
+  durationSeconds: number;
+  audioDuration?: number;
   voiceName: VoiceName;
+  voiceStyle?: string;
+  visualPrompt?: string;
   narrationScript: string;
   segments: ClipSegment[];
   captionCues: CaptionCue[];
   captionStyle: CaptionStyleConfig;
+  locationLabel?: string;
+  musicTitle?: string;
+  sourceUrl?: string;
+  sourceStartSec?: number;
+  sourceEndSec?: number;
+  hookReason?: string;
+  groundingSources?: GroundingSource[];
   createdAt: string;
 }

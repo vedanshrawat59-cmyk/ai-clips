@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Download, FileText, Loader2, Music } from 'lucide-react';
+import { Download, FileText, Loader2, Music, Share2 } from 'lucide-react';
 import {
   CaptionFontSize,
   CaptionPosition,
@@ -7,7 +7,11 @@ import {
   ClipProject,
   ExportState,
 } from '../types/clip';
-import { CAPTION_ACCENT_COLORS, CAPTION_PRESETS } from '../utils/presets';
+import {
+  CAPTION_ACCENT_COLORS,
+  CAPTION_FONT_OPTIONS,
+  CAPTION_PRESETS,
+} from '../utils/presets';
 import { generateSrtContent } from '../utils/captions';
 
 interface CaptionStylePanelProps {
@@ -16,6 +20,7 @@ interface CaptionStylePanelProps {
   project: ClipProject;
   exportState: ExportState;
   onExportWebm: () => void;
+  onSaveToGallery: () => void;
   onDownloadSrt: () => void;
   onDownloadWav: () => void;
 }
@@ -26,6 +31,7 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
   project,
   exportState,
   onExportWebm,
+  onSaveToGallery,
   onDownloadSrt,
   onDownloadWav,
 }) => {
@@ -38,7 +44,7 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
     <aside className="w-full lg:w-[340px] xl:w-[360px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.08] bg-[#13161D] flex flex-col overflow-hidden">
       <div className="px-5 pt-4 pb-3 border-b border-white/[0.08] flex items-center justify-between">
         <h2 className="text-sm font-semibold text-[#F4F5F7]">Caption Styles</h2>
-        <span className="text-xs text-[#8B93A7]">5 Presets</span>
+        <span className="text-xs text-[#8B93A7]">5 Presets · 12 Fonts</span>
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
@@ -61,7 +67,6 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
                   <span className="text-xs font-semibold text-[#F4F5F7]">
                     {preset.name}
                   </span>
-                  {/* Live mini style swatch */}
                   <span className="text-[11px] leading-none shrink-0">
                     {preset.id === 'kinetic-pop' && (
                       <span className="font-display font-bold text-white">
@@ -109,6 +114,45 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
               </button>
             );
           })}
+        </div>
+
+        {/* 12 Caption Font Families */}
+        <div className="pt-4 border-t border-white/[0.06]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-[#F4F5F7]">Caption Font</span>
+            <span className="text-[11px] font-mono text-[#60A5FA]">
+              {CAPTION_FONT_OPTIONS.length} Fonts
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+            {CAPTION_FONT_OPTIONS.map((fontOpt) => {
+              const active = captionStyle.fontFamily === fontOpt.id;
+              return (
+                <button
+                  key={fontOpt.id}
+                  type="button"
+                  onClick={() =>
+                    onChangeStyle({ ...captionStyle, fontFamily: fontOpt.id })
+                  }
+                  className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#3B82F6]/15 border-[#3B82F6] text-[#F4F5F7]'
+                      : 'bg-[#0B0D11] border-white/[0.07] text-[#A3ACBE] hover:border-white/[0.16]'
+                  }`}
+                >
+                  <div
+                    className="text-xs font-semibold truncate text-[#F4F5F7]"
+                    style={{ fontFamily: fontOpt.cssFamily }}
+                  >
+                    {fontOpt.label}
+                  </div>
+                  <div className="text-[10px] text-[#7D8599] truncate">
+                    {fontOpt.tag}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Position & Font Size */}
@@ -196,15 +240,15 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
           </div>
         </div>
 
-        {/* Export & Downloads */}
+        {/* Export & Save to Gallery */}
         <div className="pt-4 border-t border-white/[0.06] space-y-2.5">
           <span className="block text-xs font-semibold text-[#F4F5F7]">
-            Export Clip &amp; Captions
+            Export Clip &amp; Gallery
           </span>
 
           <button
             type="button"
-            onClick={onExportWebm}
+            onClick={onSaveToGallery}
             disabled={exportState.status === 'rendering'}
             className="w-full py-2.5 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#3B82F6] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
@@ -212,15 +256,25 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span className="tabular-nums">
-                  Rendering Burned-In WebM ({exportState.progress}%)
+                  Rendering Clip ({exportState.progress}%)
                 </span>
               </>
             ) : (
               <>
-                <Download className="w-3.5 h-3.5" />
-                <span>Download 9:16 WebM (Burned-In)</span>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Save {project.aspectRatio} Video to Gallery</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportWebm}
+            disabled={exportState.status === 'rendering'}
+            className="w-full py-2 px-3 rounded-xl bg-[#0B0D11] hover:bg-[#1B1F29] border border-white/[0.09] disabled:opacity-50 text-[#F4F5F7] text-xs font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-[#8B93A7]" />
+            <span>Download .WebM File</span>
           </button>
 
           {exportState.status === 'rendering' && (
@@ -230,6 +284,10 @@ export const CaptionStylePanel: React.FC<CaptionStylePanelProps> = ({
                 style={{ width: `${exportState.progress}%` }}
               />
             </div>
+          )}
+
+          {exportState.notice && (
+            <p className="text-xs text-emerald-300 leading-relaxed">{exportState.notice}</p>
           )}
 
           {exportState.status === 'error' && exportState.errorMessage && (

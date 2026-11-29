@@ -1,18 +1,30 @@
-import { CaptionCue, CaptionStyleConfig, ClipSegment, VisualEngine } from '../types/clip';
+import {
+  AspectRatio,
+  CaptionCue,
+  CaptionStyleConfig,
+  ClipSegment,
+  VisualEngine,
+} from '../types/clip';
 import {
   drawCaptionsOnCanvas,
+  drawImageCover,
   drawVideoFrameCover,
   renderMotionGraphicsFrame,
 } from './canvasRenderer';
 
 export interface ExportWebmParams {
   duration: number;
+  aspectRatio: AspectRatio;
   videoUrl: string | null;
+  backdropImageUrl: string | null;
   audioUrl: string | null;
+  musicUrl: string | null;
   segments: ClipSegment[];
   cues: CaptionCue[];
   styleConfig: CaptionStyleConfig;
   visualEngine: VisualEngine;
+  sourceStartSec?: number;
+  sourceEndSec?: number;
   onProgress: (percent: number) => void;
 }
 
@@ -34,20 +46,38 @@ function getSupportedWebmMimeType(): string {
 
 export async function exportClipToWebm({
   duration,
+  aspectRatio,
   videoUrl,
+  backdropImageUrl,
   audioUrl,
+  musicUrl,
   segments,
   cues,
   styleConfig,
   visualEngine,
+  sourceStartSec = 0,
+  sourceEndSec = 0,
   onProgress,
 }: ExportWebmParams): Promise<Blob> {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('MediaRecorder is not supported in this browser.');
   }
 
-  const width = 720;
-  const height = 1280;
+  // Ensure chosen Google Font is loaded into browser font cache before canvas draw
+  try {
+    if (typeof document !== 'undefined' && document.fonts?.load) {
+      const selectedFont = styleConfig.fontFamily || 'Plus Jakarta Sans';
+      await Promise.race([
+        document.fonts.load(`700 40px "${selectedFont}"`),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    }
+  } catch {
+    // Proceed cleanly if font preload times out
+  }
+
+  const width = aspectRatio === '16:9' ? 1280 : 720;
+  const height = aspectRatio === '16:9' ? 720 : 1280;
   const fps = 30;
   const safeDuration = Math.max(1, duration);
 
@@ -74,23 +104,61 @@ export async function exportClipToWebm({
     });
   }
 
-  // Optional audio stream mixed via Web Audio API
+  // Optional static backdrop image source for Nano Banana / 3D Capture
+  let backdropImg: HTMLImageElement | null = null;
+  if ((visualEngine === 'image' || visualEngine === '3d-capture') && backdropImageUrl) {
+    backdropImg = new Image();
+    backdropImg.crossOrigin = 'anonymous';
+    backdropImg.src = backdropImageUrl;
+    await new Promise<void>((resolve, reject) => {
+      if (!backdropImg) return resolve();
+      backdropImg.onload = () => resolve();
+      backdropImg.onerror = () => reject(new Error('Failed to load backdrop image for export.'));
+    });
+  }
+
+  const trimStart = Math.max(0, sourceStartSec || 0);
+  const trimEnd =
+    videoEl && sourceEndSec > trimStart
+      ? Math.min(videoEl.duration || sourceEndSec, sourceEndSec)
+      : videoEl?.duration || 0;
+
+  // Mix Voiceover + optional Lyria background score via Web Audio API
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audioCtx = new AudioCtx();
   const audioDest = audioCtx.createMediaStreamDestination();
-  let audioSource: AudioBufferSourceNode | null = null;
+  let voiceSource: AudioBufferSourceNode | null = null;
+  let musicSource: AudioBufferSourceNode | null = null;
 
   if (audioUrl) {
     const resp = await fetch(audioUrl);
     const arrBuf = await resp.arrayBuffer();
     const decoded = await audioCtx.decodeAudioData(arrBuf);
-    audioSource = audioCtx.createBufferSource();
-    audioSource.buffer = decoded;
-    audioSource.connect(audioDest);
-  } else {
-    // Silent oscillator at 0 gain so MediaRecorder always has a valid audio track if needed
+    voiceSource = audioCtx.createBufferSource();
+    voiceSource.buffer = decoded;
+    voiceSource.connect(audioDest);
+  }
+
+  if (musicUrl) {
+    try {
+      const resp = await fetch(musicUrl);
+      const arrBuf = await resp.arrayBuffer();
+      const decoded = await audioCtx.decodeAudioData(arrBuf);
+      musicSource = audioCtx.createBufferSource();
+      musicSource.buffer = decoded;
+      musicSource.loop = true;
+      const musicGain = audioCtx.createGain();
+      musicGain.gain.value = audioUrl ? 0.22 : 0.75;
+      musicSource.connect(musicGain);
+      musicGain.connect(audioDest);
+    } catch {
+      // Proceed gracefully if optional background music fails to decode
+    }
+  }
+
+  if (!voiceSource && !musicSource) {
     const silentGain = audioCtx.createGain();
     silentGain.gain.value = 0;
     const osc = audioCtx.createOscillator();
@@ -134,11 +202,14 @@ export async function exportClipToWebm({
   }
 
   recorder.start(100);
-  if (audioSource) {
-    audioSource.start(0);
+  if (voiceSource) {
+    voiceSource.start(0);
+  }
+  if (musicSource) {
+    musicSource.start(0);
   }
   if (videoEl) {
-    videoEl.currentTime = 0;
+    videoEl.currentTime = trimStart;
     await videoEl.play().catch(() => {});
   }
 
@@ -150,11 +221,13 @@ export async function exportClipToWebm({
       const clampedTime = Math.min(safeDuration, elapsedSec);
 
       if (videoEl && videoEl.readyState >= 2) {
-        if (videoEl.ended && clampedTime < safeDuration) {
-          videoEl.currentTime = 0;
+        if ((trimEnd > trimStart && videoEl.currentTime >= trimEnd) || (videoEl.ended && clampedTime < safeDuration)) {
+          videoEl.currentTime = trimStart;
           videoEl.play().catch(() => {});
         }
         drawVideoFrameCover(ctx, videoEl, width, height);
+      } else if (backdropImg && backdropImg.complete && backdropImg.naturalWidth > 0) {
+        drawImageCover(ctx, backdropImg, width, height, clampedTime, safeDuration);
       } else {
         renderMotionGraphicsFrame(ctx, width, height, clampedTime, safeDuration, segments);
       }
@@ -176,9 +249,16 @@ export async function exportClipToWebm({
   if (videoEl) {
     videoEl.pause();
   }
-  if (audioSource) {
+  if (voiceSource) {
     try {
-      audioSource.stop();
+      voiceSource.stop();
+    } catch {
+      // Ignore if already ended
+    }
+  }
+  if (musicSource) {
+    try {
+      musicSource.stop();
     } catch {
       // Ignore if already ended
     }
